@@ -1,0 +1,343 @@
+<!-- Save this file as unified-banking-demo.html and open it in your browser -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Unified Retail Banking</title>
+<style>
+  :root{--bg:#f4f7fb;--card:#fff;--accent:#0b6ef6;--muted:#6b7280;--danger:#e53e3e;--success:#16a34a}
+  body{margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,Arial;background:var(--bg);color:#0f172a}
+  .wrap{max-width:980px;margin:28px auto;padding:18px}
+  header{display:flex;justify-content:space-between;align-items:center}
+  h1{margin:0;font-size:20px}
+  .card{background:var(--card);border-radius:12px;padding:14px;box-shadow:0 6px 18px rgba(12,20,40,.06);margin-bottom:14px}
+  .grid{display:grid;grid-template-columns:1fr 320px;gap:14px}
+  label{display:block;margin-top:10px;color:var(--muted);font-size:13px}
+  input,select,textarea{width:100%;padding:9px;border-radius:8px;border:1px solid #e6e9ef;font-size:14px}
+  button{background:var(--accent);color:#fff;border:0;padding:8px 12px;border-radius:8px;cursor:pointer}
+  .mini{padding:6px 8px;font-size:13px;border-radius:8px;border:1px solid #e6e9ef;background:#fff;cursor:pointer}
+  .danger{background:var(--danger)}
+  .success{background:var(--success)}
+  .muted{color:var(--muted);font-size:13px}
+  .log{height:140px;overflow:auto;background:#0b1220;color:#e6eefc;padding:10px;border-radius:8px;font-family:monospace;font-size:13px}
+  .row{display:flex;gap:8px;align-items:center}
+  footer{color:var(--muted);font-size:13px;margin-top:8px}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Unified Retail Banking</h1>
+      <div class="row">
+        <div id="userBadge" class="muted">Not logged in</div>
+        <button id="btnLogin">Login </button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <main>
+        <div id="home" class="card">
+          <h3>Quick Actions</h3>
+          <div style="margin-top:12px" class="row">
+            <button id="btnOpenTransfer">Fund Transfer</button>
+            <button id="btnOpenCards" class="mini">Credit Card Services</button>
+            <button id="btnOpenStatements" class="mini">Statements</button>
+          </div>
+          
+        </div>
+
+        <div id="transfer" class="card hidden">
+          <h3>Fund Transfer</h3>
+          <label>Transfer Type</label>
+          <select id="transferType"><option value="same">Same Bank</option><option value="different">Different Bank</option></select>
+
+          <label>From Account</label>
+          <select id="fromAccount"></select>
+
+          <label>To Account Number</label>
+          <input id="toAccount" placeholder="e.g., 1234567890">
+
+          <div id="ifscRow" class="hidden">
+            <label>IFSC / BIC</label>
+            <input id="ifsc" placeholder="e.g., ABCD0123456">
+          </div>
+
+          <label>Amount</label>
+          <input id="amount" type="number" placeholder="1000">
+
+          <label>Remarks (optional)</label>
+          <input id="remarks" placeholder="Payment note">
+
+          <div style="margin-top:10px" class="row">
+            <button id="submitTransfer">Submit</button>
+            <button id="cancelTransfer" class="mini">Cancel</button>
+          </div>
+        </div>
+
+        <div id="cards" class="card hidden">
+          <h3>Credit Card Services</h3>
+          <label>Select Card</label>
+          <select id="cardSelect"></select>
+          <div style="margin-top:8px" class="row">
+            <button id="viewCard" class="mini">View</button>
+            <button id="blockCard" class="mini danger">Block</button>
+            <button id="unblockCard" class="mini success">Unblock</button>
+            <button id="applyCard" class="mini">Apply New</button>
+          </div>
+          <div class="muted" style="margin-top:8px">Block/unblock asks for a reason (logged).</div>
+        </div>
+
+        <div id="statements" class="card hidden">
+          <h3>Statements & Transactions</h3>
+          <div id="txList" style="margin-top:8px"></div>
+        </div>
+
+        <div class="card">
+          <h3>Event Log</h3>
+          <div id="log" class="log"></div>
+        </div>
+      </main>
+
+      <aside>
+        <div class="card">
+          <h4>Account Summary</h4>
+          <div style="margin-top:8px">
+            <div class="row"><div class="muted">Total Balance</div><div id="totalBal" style="margin-left:auto;font-weight:600">-</div></div>
+            <div class="row" style="margin-top:6px"><div class="muted">Active Cards</div><div id="cardsCount" style="margin-left:auto">0</div></div>
+            <div class="row" style="margin-top:6px"><div class="muted">Transactions</div><div id="txCount" style="margin-left:auto">0</div></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h4>Credentials</h4>
+          <div class="muted">user: <b>Shravanthi</b> &nbsp; pin: <b>1234</b></div>
+        </div>
+
+        <div class="card">
+          <h4>Security Tips</h4>
+          <ul class="muted">
+            <li>Do not store real secrets here.</li>
+            <li>Don't share card last 4 digits.</li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+
+    <footer class="muted" style="margin-top:12px">• Data saved to browser localStorage • Not for production</footer>
+  </div>
+
+<script>
+
+
+const LS_KEY = 'unified_banking_demo_v1';
+const logEl = document.getElementById('log');
+function log(msg){
+  const t = new Date().toLocaleString();
+  logEl.innerText = `[${t}] ${msg}\n` + logEl.innerText;
+}
+
+// default demo dataset (created on first load)
+const DEFAULT = {
+  users: {
+    demo: {
+      username:'demo', pin:'1234', name:'Demo User',
+      accounts:[
+        { number:'1000000001', label:'Savings A', balance:25000.00 },
+        { number:'1000000002', label:'Savings B', balance:15000.00 }
+      ],
+      cards:[
+        { id:'card-1', brand:'Visa', last4:'4242', status:'active' },
+        { id:'card-2', brand:'Master', last4:'9876', status:'active' }
+      ],
+      txns: []
+    }
+  }
+};
+
+function loadState(){
+  try{
+    const raw = localStorage.getItem(LS_KEY);
+    if(!raw){ localStorage.setItem(LS_KEY, JSON.stringify(DEFAULT)); return JSON.parse(JSON.stringify(DEFAULT)); }
+    return JSON.parse(raw);
+  } catch(e){ localStorage.setItem(LS_KEY, JSON.stringify(DEFAULT)); return JSON.parse(JSON.stringify(DEFAULT)); }
+}
+function saveState(s){ localStorage.setItem(LS_KEY, JSON.stringify(s)); }
+
+let state = loadState();
+let currentUser = null;
+
+// UI refs
+const userBadge = document.getElementById('userBadge');
+const btnLogin = document.getElementById('btnLogin');
+const btnOpenTransfer = document.getElementById('btnOpenTransfer');
+const btnOpenCards = document.getElementById('btnOpenCards');
+const btnOpenStatements = document.getElementById('btnOpenStatements');
+const home = document.getElementById('home');
+const transfer = document.getElementById('transfer');
+const cards = document.getElementById('cards');
+const statements = document.getElementById('statements');
+const fromAccount = document.getElementById('fromAccount');
+const transferType = document.getElementById('transferType');
+const ifscRow = document.getElementById('ifscRow');
+const cardSelect = document.getElementById('cardSelect');
+const txList = document.getElementById('txList');
+const totalBal = document.getElementById('totalBal');
+const cardsCount = document.getElementById('cardsCount');
+const txCount = document.getElementById('txCount');
+
+function showSection(id){
+  [home,transfer,cards,statements].forEach(el=>el.classList.add('hidden'));
+  id.classList.remove('hidden');
+}
+
+// login (demo)
+btnLogin.onclick = ()=>{
+  // Prompt demo credentials (simple)
+  const user = prompt('username (demo):','demo');
+  const pin = prompt('pin (1234):','1234');
+  if(!user || !pin){ log('Login cancelled'); return; }
+  const u = state.users[user];
+  if(!u || u.pin !== pin){ alert('Invalid credentials'); log('Login failed for ' + user); return; }
+  currentUser = user;
+  userBadge.innerText = state.users[user].name;
+  log('Logged in as ' + state.users[user].name);
+  populateAccounts();
+  populateCards();
+  refreshSummary();
+  showSection(home);
+};
+
+// populate selects and summaries
+function populateAccounts(){
+  const u = state.users[currentUser];
+  fromAccount.innerHTML = '';
+  u.accounts.forEach(a=>{
+    const opt = document.createElement('option'); opt.value = a.number;
+    opt.innerText = `${a.label} • ${a.number.slice(-4)} • ₹${a.balance.toFixed(2)}`;
+    fromAccount.appendChild(opt);
+  });
+}
+function populateCards(){
+  const u = state.users[currentUser];
+  cardSelect.innerHTML = '';
+  u.cards.forEach(c=>{
+    const opt = document.createElement('option'); opt.value = c.id;
+    opt.innerText = `${c.brand} • **** ${c.last4} • ${c.status}`;
+    cardSelect.appendChild(opt);
+  });
+  cardsCount.innerText = u.cards.length;
+}
+function refreshSummary(){
+  const u = state.users[currentUser];
+  const bal = u.accounts.reduce((s,a)=>s+a.balance,0);
+  totalBal.innerText = '₹' + bal.toFixed(2);
+  txCount.innerText = u.txns.length;
+  txList.innerHTML = u.txns.slice(0,20).map(t=>`<div style="margin-bottom:6px">${new Date(t.ts).toLocaleString()} — ${t.desc} — ₹${t.amount.toFixed(2)}</div>`).join('');
+}
+
+// open actions
+btnOpenTransfer.onclick = ()=>{ if(!currentUser){ alert('Login first (demo)'); return; } showSection(transfer); }
+btnOpenCards.onclick = ()=>{ if(!currentUser){ alert('Login first (demo)'); return; } showSection(cards); }
+btnOpenStatements.onclick = ()=>{ if(!currentUser){ alert('Login first (demo)'); return; } refreshSummary(); showSection(statements); }
+
+// transfer type toggling
+transferType.onchange = (e)=>{ if(e.target.value === 'different'){ ifscRow.classList.remove('hidden'); } else { ifscRow.classList.add('hidden'); } };
+
+// submit transfer
+document.getElementById('submitTransfer').onclick = ()=>{
+  const from = document.getElementById('fromAccount').value;
+  const to = document.getElementById('toAccount').value.trim();
+  const type = document.getElementById('transferType').value;
+  const ifsc = document.getElementById('ifsc').value.trim();
+  const amount = parseFloat(document.getElementById('amount').value);
+  const remarks = document.getElementById('remarks').value.trim();
+
+  if(!from || !to || !amount || amount <= 0){ alert('Enter valid inputs'); log('Transfer: invalid inputs'); return; }
+  if(type === 'different' && !ifsc){ alert('IFSC required for different bank transfers'); log('Transfer: missing IFSC'); return; }
+
+  const u = state.users[currentUser];
+  const acct = u.accounts.find(a=>a.number===from);
+  if(!acct){ alert('From account not found'); return; }
+  if(acct.balance < amount){ alert('Insufficient funds'); log('Transfer failed: insufficient funds'); return; }
+
+  // perform simulated transfer (deduct; external bank not modeled)
+  acct.balance -= amount;
+  const ts = Date.now();
+  const desc = `Transfer to ${to} (${type === 'same' ? 'same bank' : 'other bank'})${remarks ? ' // '+remarks : ''}`;
+  u.txns.unshift({ id: 'txn-'+ts, ts, desc, amount });
+  if(u.txns.length > 500) u.txns.pop();
+  saveState(state);
+  populateAccounts(); refreshSummary();
+  log(`Transfer successful: ₹${amount.toFixed(2)} from ${acct.number} to ${to}`);
+  alert('Transfer simulated (deducted from selected account).');
+};
+
+// cancel transfer
+document.getElementById('cancelTransfer').onclick = ()=> showSection(home);
+
+// card actions: view
+document.getElementById('viewCard').onclick = ()=>{
+  const id = cardSelect.value;
+  const u = state.users[currentUser];
+  const c = u.cards.find(x=>x.id===id);
+  if(!c) return;
+  alert(`Card Details\nBrand: ${c.brand}\nLast4: **** ${c.last4}\nStatus: ${c.status}`);
+};
+
+// block card
+document.getElementById('blockCard').onclick = ()=>{
+  const id = cardSelect.value;
+  const reason = prompt('Reason to block card (required):');
+  if(!reason) return;
+  const u = state.users[currentUser];
+  const c = u.cards.find(x=>x.id===id);
+  if(!c) return;
+  if(c.status === 'blocked'){ alert('Card already blocked'); return; }
+  c.status = 'blocked';
+  u.txns.unshift({ id:'txn-'+Date.now(), ts:Date.now(), desc:`Card blocked (${c.brand} ****${c.last4}) Reason: ${reason}`, amount:0 });
+  saveState(state); populateCards(); refreshSummary();
+  log(`Card blocked: ${c.brand} ****${c.last4} Reason: ${reason}`);
+  alert('Card blocked (simulated).');
+};
+
+// unblock card
+document.getElementById('unblockCard').onclick = ()=>{
+  const id = cardSelect.value;
+  const reason = prompt('Reason to unblock card (required):');
+  if(!reason) return;
+  const u = state.users[currentUser];
+  const c = u.cards.find(x=>x.id===id);
+  if(!c) return;
+  if(c.status === 'active'){ alert('Card already active'); return; }
+  c.status = 'active';
+  u.txns.unshift({ id:'txn-'+Date.now(), ts:Date.now(), desc:`Card unblocked (${c.brand} ****${c.last4}) Reason: ${reason}`, amount:0 });
+  saveState(state); populateCards(); refreshSummary();
+  log(`Card unblocked: ${c.brand} ****${c.last4} Reason: ${reason}`);
+  alert('Card unblocked (simulated).');
+};
+
+// apply new card
+document.getElementById('applyCard').onclick = ()=>{
+  const brand = prompt('Enter card brand (e.g., Platinum):','Platinum');
+  if(!brand) return;
+  const newCard = { id:'card-'+Math.random().toString(36).slice(2,9), brand:brand, last4:(''+Math.floor(1000+Math.random()*9000)), status:'active' };
+  const u = state.users[currentUser];
+  u.cards.push(newCard);
+  u.txns.unshift({ id:'txn-'+Date.now(), ts:Date.now(), desc:`Applied for new card (${brand})`, amount:0 });
+  saveState(state); populateCards(); refreshSummary();
+  log(`Applied for new card: ${brand}`);
+  alert('Applied (simulated).');
+};
+
+// Init: if user already logged in in this tab (we don't persist login), show home only
+(function init(){
+  // nothing auto-logged for safety
+  showSection(home);
+  log('Demo ready. Click "Login (demo)".');
+})();
+
+</script>
+</body>
+</html>
